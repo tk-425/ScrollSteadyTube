@@ -29,6 +29,7 @@ function findPlayerContainer() {
 }
 
 let currentContainer = null;
+let boxRatio = 16 / 9; // display box height/width, captured at stick time
 let placeholder = null;
 let gapCover = null;
 let stuck = false;
@@ -40,25 +41,15 @@ function mastheadHeight() {
   return 56;
 }
 
-function getAspectRatio() {
-  // width / height
-  try {
-    const playerEl = document.querySelector('.html5-video-player');
-    if (playerEl && typeof playerEl.getVideoAspectRatio === 'function') {
-      const ar = playerEl.getVideoAspectRatio();
-      if (ar && isFinite(ar) && ar > 0) return ar;
-    }
-  } catch (_) { /* ignore */ }
-  return 16 / 9;
-}
+
 
 function stickNow() {
   if (!currentContainer || stuck) return;
   const rect = currentContainer.getBoundingClientRect();
   placeholder = document.createElement('div');
-  // Let width be responsive; only reserve height
-  const ar = getAspectRatio();
-  placeholder.style.height = Math.round(rect.width / ar) + 'px';
+  // Let width be responsive; reserve the height of the box YouTube laid out
+  boxRatio = rect.height / rect.width;
+  placeholder.style.height = Math.round(rect.height) + 'px';
   placeholder.style.pointerEvents = 'none';
   currentContainer.parentNode && currentContainer.parentNode.insertBefore(placeholder, currentContainer);
 
@@ -128,16 +119,18 @@ function updateSticky() {
   const refRect = (stuck && placeholder) ? placeholder.getBoundingClientRect() : currentContainer.getBoundingClientRect();
   const top = refRect.top;
   const threshold = mastheadHeight();
-  if (top <= threshold) {
+  // Never stick at the very top: the natural player top equals the masthead
+  // height there, and sticking would pin the box over the title on
+  // non-16:9 videos whose container YouTube sizes from the file aspect.
+  if (top < threshold && window.scrollY > 0) {
     // Keep left/width in sync while stuck
     if (!stuck) stickNow();
     else {
-      const ar = getAspectRatio();
       const rect = placeholder ? placeholder.getBoundingClientRect() : currentContainer.getBoundingClientRect();
       currentContainer.style.top = mastheadHeight() + 'px';
       currentContainer.style.left = rect.left + 'px';
       currentContainer.style.width = rect.width + 'px';
-      currentContainer.style.height = Math.round(rect.width / ar) + 'px';
+      currentContainer.style.height = Math.round(rect.width * boxRatio) + 'px';
       currentContainer.style.setProperty('z-index', '2147483647', 'important');
       
       // Ensure player containers have z-index to stay above comments
@@ -151,7 +144,7 @@ function updateSticky() {
       }
       
       // Keep reserved space height matching new aspect
-      if (placeholder) placeholder.style.height = Math.round(rect.width / ar) + 'px';
+      if (placeholder) placeholder.style.height = Math.round(rect.width * boxRatio) + 'px';
       // Keep the cover aligned
       updateGapCover();
     }
@@ -172,11 +165,12 @@ function getPageBgColor() {
 
 function ensureGapCover() {
   if (gapCover) return;
+  const rect = currentContainer.getBoundingClientRect();
   gapCover = document.createElement('div');
   Object.assign(gapCover.style, {
     position: 'fixed',
-    left: '0',
-    right: '0',
+    left: rect.left + 'px',
+    width: rect.width + 'px',
     height: '6px',
     top: mastheadHeight() + 'px',
     background: getPageBgColor(),
@@ -188,6 +182,9 @@ function ensureGapCover() {
 
 function updateGapCover() {
   if (!gapCover) return;
+  const rect = currentContainer.getBoundingClientRect();
+  gapCover.style.left = rect.left + 'px';
+  gapCover.style.width = rect.width + 'px';
   gapCover.style.top = mastheadHeight() + 'px';
   gapCover.style.background = getPageBgColor();
 }
