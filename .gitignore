@@ -1,0 +1,25 @@
+# Agent config
+.agents
+.antigravity
+.claude
+.codex
+.opencode
+.pi
+AGENTS.md
+CLAUDE.md
+
+# Docs
+.docs
+
+# Tool output
+.worktrees
+graphify-out
+.code-review-graph
+.codegraph
+.trail
+.pipeline
+
+# Tool config
+.mcp.json
+opencode.json
+.graphifyignore
